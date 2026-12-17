@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Password Salting Demonstration</title>
+<meta name="claude:search" content="An interactive class demonstration of password salting. Side-by-side unsalted and salted password databases, a step-by-step server login check, and a live dictionary attack that compares how many hashes an attacker must compute against each. Clean white page with teal buttons and red and green result highlighting.">
+<style>
+  html { color-scheme: light; }
+  :root {
+    --bg: #FFFFFF;
+    --card: #F5F7FA;
+    --border: #D9DEE5;
+    --text: #1F2933;
+    --muted: #5F6B7A;
+    --accent: #3F6FC4;
+    --accent-dark: #345DA6;
+    --red-bg: #FDECEC;
+    --red: #B42318;
+    --green-bg: #C9EDD6;
+    --green: #166534;
+    --amber: #FFF4D6;
+    --heading-bg: #DBEAFE;
+    --heading-border: #93B4E0;
+    --mono: Consolas, "Courier New", monospace;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  body {
+    margin: 0;
+    font-size: 17px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Arial, Helvetica, sans-serif;
+    line-height: 1.4;
+  }
+  .page { max-width: 1280px; margin: 0 auto; padding: 40px 24px 80px; }
+
+  /* Header */
+  header { text-align: center; margin-bottom: 40px; }
+  header h1 { font-size: 56px; margin: 0; line-height: 1.1; }
+  header h2 { font-size: 38px; margin: 4px 0 16px; }
+  header .credits { color: var(--muted); font-size: 18px; }
+
+  a.plain { color: inherit; text-decoration: none; font: inherit; }
+  /* Sections */
+  section {
+    border: 1px solid #9AA5B1;
+    border-radius: 18px;
+    padding: 24px 28px 28px;
+    margin-bottom: 32px;
+  }
+  .section-title {
+    text-align: center;
+    font-size: 30px;
+    font-weight: bold;
+    margin: 0 auto 16px;
+  }
+  .hint { color: var(--muted); font-size: 17px; text-align: center; margin: 0 auto 18px; max-width: 780px; }
+  .todo { font-style: italic; color: #9AA5B1; }
+
+  /* Tables */
+  .side-by-side { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .table-box h3 { text-align: center; margin: 0 0 4px; font-size: 26px; }
+  .algo { text-align: center; font-size: 16px; color: var(--muted); margin-bottom: 10px; }
+  .table-wrap {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0 8px 8px;
+    max-height: 640px;
+    overflow: auto;
+  }
+  table { width: 100%; border-collapse: separate; border-spacing: 0 4px; font-size: 16px; }
+  .table-wrap table td { white-space: nowrap; height: 38px; }
+  th {
+    background: var(--card);
+    border-bottom: 2px solid #9AA5B1;
+    padding: 6px 8px;
+    font-size: 15px;
+    text-align: left;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    box-shadow: 0 -10px 0 var(--card);
+  }
+  td { background: #fff; padding: 6px 7px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  td:first-child { border-left: 1px solid var(--border); border-radius: 6px 0 0 6px; }
+  td:last-child { border-right: 1px solid var(--border); border-radius: 0 6px 6px 0; }
+  td.mono { font-family: var(--mono); font-size: 14px; }
+  tr.dup td { background: var(--amber); }
+  tr.cracked td { background: var(--red-bg); color: var(--red); }
+  tr.safe td { background: var(--green-bg); color: var(--green); }
+  tr.active td { outline: 2px solid var(--accent); }
+  .cracked-pw { font-weight: bold; }
+
+  /* Forms */
+  .row { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  input[type=text], input[type=password], select {
+    border: 1px solid #CBD2D9;
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: #000;
+    background: #F1F3F5;
+    font-size: 17px;
+    min-width: 260px;
+  }
+  input::placeholder { color: #8A94A0; }
+  input:focus, select:focus { outline: 2px solid #2563EB; outline-offset: 1px; background: #fff; }
+  button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 11px 22px;
+    font-size: 17px;
+    font-weight: normal;
+    cursor: pointer;
+  }
+  button:hover { background: var(--accent-dark); }
+  button.green { background: #2F855A; }
+  button.green:hover { background: #276749; }
+  button:disabled { background: #9AA5B1; cursor: not-allowed; }
+
+  .add-row { margin-top: 18px; }
+  .seg { display: inline-flex; border: 1px solid #CBD2D9; border-radius: 8px; overflow: hidden; }
+  .seg button { background: #fff; color: var(--text); border-radius: 0; border-right: 1px solid #CBD2D9; padding: 10px 18px; }
+  .seg button:last-child { border-right: none; }
+  .seg button:hover { background: #EEF2F7; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  button.reset { background: var(--red-bg); color: var(--red); border: 1px solid #F3B8B2; }
+  button.reset:hover { background: #F9D7D3; }
+  .msg { text-align: center; margin-top: 10px; min-height: 22px; font-size: 16px; }
+  .msg.err { color: var(--red); }
+  .legend { display: flex; gap: 18px; justify-content: center; margin-top: 14px; font-size: 16px; color: var(--muted); flex-wrap: wrap; }
+  .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; border: 1px solid var(--border); }
+
+  /* Login steps */
+  .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 36px; margin-top: 22px; position: relative; }
+  .step h4 { text-align: center; margin: 0 0 8px; font-size: 19px; }
+  .step .box {
+    background: var(--card);
+    border: 1px solid #B8C1CC;
+    border-radius: 10px;
+    min-height: 160px;
+    padding: 10px;
+    font-family: var(--mono);
+    font-size: 14px;
+    word-break: break-all;
+    position: relative;
+  }
+  .step:not(:last-child) .box::after {
+    content: "\2192";
+    position: absolute;
+    right: -28px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 22px;
+    color: #9AA5B1;
+    font-family: Arial, sans-serif;
+  }
+  .step .label { color: #44505E; background: #E6EBF1; border-radius: 6px; padding: 5px 8px; font-family: Arial, sans-serif; font-size: 14px; word-break: normal; display: block; text-align: center; margin-bottom: 10px; }
+  .step .sub { color: var(--muted); font-family: Arial, sans-serif; font-size: 13px; display: block; margin-top: 6px; }
+  .step .sub:first-of-type { margin-top: 0; }
+  .step .verdict { display: block; text-align: center; font-family: Arial, sans-serif; font-weight: bold; margin-top: 8px; }
+  .sides { display: grid; grid-template-columns: repeat(5, 1fr); gap: 36px; margin-top: 10px; font-size: 16px; font-weight: bold; text-align: center; }
+  .sides div { border-radius: 4px; padding: 2px; }
+  .client { grid-column: 1; background: var(--heading-bg); border: 1px solid var(--heading-border); }
+  .server { grid-column: 2 / 6; background: #FFE8CC; border: 1px solid #F0B46E; }
+  .login-result { text-align: center; font-size: 20px; font-weight: normal; margin-top: 16px; min-height: 24px; }
+  .ok { color: var(--green); }
+  .bad { color: var(--red); }
+
+  /* Attack */
+  .attack-layout { display: grid; grid-template-columns: 240px 1fr; gap: 18px; align-items: start; }
+  .dict-box h3 { text-align: center; margin: 0 0 10px; font-size: 24px; }
+  .dict-box.panel { border-top: 4px solid #9AA5B1; display: flex; flex-direction: column; padding: 18px 14px; }
+  .dict-box .dict-list { flex: 1 1 0; min-height: 0; }
+  .dict-list {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 12px;
+    overflow-y: auto;
+    font-family: var(--mono);
+    font-size: 16px;
+  }
+  .dict-list div { padding: 1px 4px; border-radius: 4px; }
+  .dict-list div.current { background: var(--accent); color: #fff; }
+  .attack-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+  .panel { border: 1px solid var(--border); border-radius: 12px; padding: 18px; background: #fff; }
+  .panel.unsalted { border-top: 4px solid var(--red); }
+  .panel.salted { border-top: 4px solid var(--green); }
+  .panel h3 { margin: 0 0 10px; text-align: center; font-size: 24px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+  .now-title { font-weight: bold; font-size: 16px; margin: 14px 0 6px; text-align: center; }
+  .status-line { text-align: center; margin-top: 12px; font-size: 16px; color: var(--muted); }
+  .status-line b { color: var(--text); }
+  .stat { background: var(--card); border-radius: 8px; padding: 8px; text-align: center; }
+  .stat .num { font-size: 30px; font-weight: bold; }
+  .stat .lbl { font-size: 15px; color: var(--muted); }
+  .now { font-family: var(--mono); font-size: 15px; background: var(--card); border-radius: 8px; padding: 10px 12px; display: grid; grid-template-columns: auto 1fr; grid-auto-rows: 24px; align-items: center; gap: 4px 12px; }
+  .now .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .panel.unsalted, .panel.salted { display: flex; flex-direction: column; }
+  .panel .status-line { margin-top: auto; padding-top: 12px; }
+  .now .k { font-family: Arial, sans-serif; font-weight: bold; color: var(--muted); font-size: 14px; }
+  .now .yes { color: var(--red); font-weight: bold; }
+  .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .tile { font-size: 12px; text-align: center; padding: 4px 2px; border-radius: 4px; background: #fff; border: 1px solid var(--border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile.cracked { background: var(--red-bg); color: var(--red); border-color: #F3B8B2; }
+  .tile.safe { background: var(--green-bg); color: var(--green); border-color: #9FD9B5; }
+  .tile.active { outline: 2px solid var(--accent); }
+  .controls { margin-bottom: 18px; }
+
+  /* Results */
+  .bars { max-width: 860px; margin: 0 auto 24px; }
+  .bars-title { font-weight: bold; text-align: center; margin-bottom: 10px; }
+  .bar-row { display: grid; grid-template-columns: 90px 1fr 60px; gap: 10px; align-items: center; margin-bottom: 8px; }
+  .bar-track { background: var(--card); border-radius: 6px; height: 28px; overflow: hidden; }
+  .bar { height: 100%; width: 0; border-radius: 6px; transition: width 0.6s; }
+  .bar.u { background: #E59A93; }
+  .bar.s { background: #7FC79A; }
+  .bar-val { font-weight: bold; }
+  .results-table { border-spacing: 0; font-size: 18px; max-width: 860px; margin: 0 auto; }
+  .results-table th, .results-table td { border: 1px solid var(--border); border-radius: 0; padding: 10px 14px; position: static; text-align: center; }
+  .results-table th { background: var(--card); box-shadow: none; position: static; }
+  .results-table th:first-child { background: #fff; border-top-color: #fff; border-left-color: #fff; }
+  .results-table th.cap-u { border-top: 6px solid var(--red); }
+  .results-table th.cap-s { border-top: 6px solid var(--green); }
+  .ratio { text-align: center; font-size: 18px; margin: 4px 0 0; min-height: 26px; }
+  .ratio b { color: var(--green); }
+  .results-table td:first-child { text-align: left; }
+  .takeaways { max-width: 860px; margin: 22px auto 0; font-size: 18px; }
+  .takeaways li { margin-bottom: 6px; }
+
+  @media (max-width: 860px) {
+    .page { padding: 24px 12px 60px; }
+    section { padding: 18px 14px; }
+    header h1 { font-size: 40px; }
+    header h2 { font-size: 28px; }
+    input[type=text] { min-width: 0; width: 100%; }
+    .stats { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    .stat .num { font-size: 22px; }
+    .side-by-side, .attack-panels, .attack-layout { grid-template-columns: minmax(0, 1fr); }
+    .table-box, .panel, .dict-box { min-width: 0; }
+    .seg button { padding: 10px 12px; }
+    .steps { grid-template-columns: 1fr; }
+    .step .box::after { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <h1>Password Salting</h1>
+    <h2>Demonstration</h2>
+    <div class="credits">
+      Jackson Trader | <a class="plain" href="mailto:jtrader@pnw.edu">jtrader@pnw.edu</a><br>
+      ITS35000-007, Fall 2026 | Purdue University Northwest
+    </div>
+  </header>
+
+  <!-- 1. Stored passwords -->
+  <section id="storage">
+    <div class="section-title">How Passwords Are Stored</div>
+    <p class="hint">Both databases hold the same 25 accounts. The unsalted database (left) stores SHA-256(password) and the salted database (right) stores SHA-256(password+salt). The accounts with the same password in the unsalted database also have the same hash, making the accounts vulnerable to rainbow tables.</p>
+    <div class="side-by-side">
+      <div class="table-box">
+        <h3>Unsalted</h3><div class="algo">SHA-256(password)</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>user_id</th><th>username</th><th>hash</th></tr></thead>
+            <tbody id="unsaltedBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="table-box">
+        <h3>Salted</h3><div class="algo">SHA-256(password + salt)</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>user_id</th><th>username</th><th>salt</th><th>hash</th></tr></thead>
+            <tbody id="saltedBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="legend">
+      <span><span class="swatch" style="background:var(--amber)"></span>Same hash as another account (same password)</span>
+      <span><span class="swatch" style="background:var(--red-bg)"></span>Cracked by the attack</span>
+      <span><span class="swatch" style="background:var(--green-bg)"></span>Safe account</span>
+    </div>
+    <div class="row add-row">
+      <input type="text" id="newUser" placeholder="Enter a username...">
+      <input type="text" id="newPass" placeholder="Enter a password...">
+      <button id="addBtn">Add User</button>
+    </div>
+    <div class="msg" id="addMsg"></div>
+  </section>
+
+  <!-- 2. Login -->
+  <section id="login">
+    <div class="section-title">How a Login Works on the Server</div>
+    <p class="hint">Try logging into an account from the database and see how it works behind the scenes. The server hashes your password with that account's stored salt and algorithm and compares it with the stored hash on the database.</p>
+    <div class="row">
+      <input type="text" id="loginUser" placeholder="Enter a username...">
+      <input type="text" id="loginPass" placeholder="Enter a password...">
+      <button id="loginBtn" class="green">Login</button>
+    </div>
+    <div class="steps">
+      <div class="step"><h4>Send</h4><div class="box" id="s1"></div></div>
+      <div class="step"><h4>Salt</h4><div class="box" id="s2"></div></div>
+      <div class="step"><h4>Append</h4><div class="box" id="s3"></div></div>
+      <div class="step"><h4>Hash</h4><div class="box" id="s4"></div></div>
+      <div class="step"><h4>Compare</h4><div class="box" id="s5"></div></div>
+    </div>
+    <div class="sides"><div class="client">Client</div><div class="server">Server</div></div>
+    <div class="login-result" id="loginResult"></div>
+  </section>
+
+  <!-- 3. Attack -->
+  <section id="attack">
+    <div class="section-title">How Dictionary Attacks Work</div>
+    <p class="hint">In this scenario, the attacker has already stolen data from the unsalted and salted databases, and uses a list of common passwords (dictionary) to guess the passwords of accounts.</p>
+    <div class="row controls">
+      <label for="speed">Speed:</label>
+      <div class="seg" id="speed">
+        <button type="button" data-v="250">Slow</button><button type="button" data-v="40" class="on">Normal</button><button type="button" data-v="5">Fast</button><button type="button" data-v="0">Instant</button>
+      </div>
+      <button class="reset" id="resetBtn">Reset Attacks</button>
+    </div>
+    <div class="attack-layout">
+      <div class="dict-box panel" id="dictCard">
+        <h3>Dictionary</h3>
+        <div class="dict-list" id="dictList"></div>
+      </div>
+      <div class="attack-panels">
+        <div class="panel-col">
+        <div class="panel unsalted">
+          <h3>Unsalted Attack</h3>
+          <div class="row"><button id="attackU">Run Dictionary Attack</button></div>
+          <div class="stats">
+            <div class="stat"><div class="num" id="uHashes">0</div><div class="lbl">SHA-256 Hashes Computed</div></div>
+            <div class="stat"><div class="num" id="uCracked">0</div><div class="lbl">Accounts Cracked</div></div>
+            <div class="stat"><div class="num" id="uTime">0.00s</div><div class="lbl">Elapsed Time</div></div>
+          </div>
+          <div class="now-title">Current Guess</div>
+          <div class="now" id="uNow"></div>
+          <div class="now-title">Accounts</div>
+          <div class="tiles" id="uTiles"></div>
+          <div class="status-line">Status: <b id="uStatus">Ready</b></div>
+        </div>
+          <p class="hint" style="margin:12px auto 0">Each word in the dictionary is hashed one time and compared against each account. When a guess matches an account, every other account with that same password is compromised at the same time.</p>
+        </div>
+        <div class="panel-col">
+        <div class="panel salted">
+          <h3>Salted Attack</h3>
+          <div class="row"><button id="attackS">Run Dictionary Attack</button></div>
+          <div class="stats">
+            <div class="stat"><div class="num" id="sHashes">0</div><div class="lbl">SHA-256 Hashes Computed</div></div>
+            <div class="stat"><div class="num" id="sCracked">0</div><div class="lbl">Accounts Cracked</div></div>
+            <div class="stat"><div class="num" id="sTime">0.00s</div><div class="lbl">Elapsed Time</div></div>
+          </div>
+          <div class="now-title">Current Guess</div>
+          <div class="now" id="sNow"></div>
+          <div class="now-title">Accounts</div>
+          <div class="tiles" id="sTiles"></div>
+          <div class="status-line">Status: <b id="sStatus">Ready</b></div>
+        </div>
+          <p class="hint" style="margin:12px auto 0">Each account has a unique, random salt so the attacker must go through each user individually and start their guesses again.</p>
+        </div>
+      </div>
+    </div>
+    <div class="legend" style="margin-top:20px">
+      <span><span class="swatch" style="background:var(--red-bg)"></span>Cracked by the attack</span>
+      <span><span class="swatch" style="background:var(--green-bg)"></span>Safe account</span>
+      <span><span class="swatch" style="background:#fff;outline:2px solid var(--accent)"></span>Account being attacked</span>
+    </div>
+  </section>
+
+  <!-- 4. Results -->
+  <section id="results">
+    <div class="section-title">Results</div>
+    <p class="hint">The salted attack forced the attacker to compute significantly more hashes than the unsalted one because the attacker had to individually start their guesses again for each account. The weak passwords were still cracked, so salting alone is not enough to prevent dictionary attacks. Modern websites should use salting along with a slow hashing algorithm like bcrypt or Argon2.</p>
+    <div class="bars" id="bars">
+      <div class="bars-title">SHA-256 Hashes Computed</div>
+      <div class="bar-row"><span class="bar-lbl">Unsalted</span><div class="bar-track"><div class="bar u" id="barU"></div></div><span class="bar-val" id="barUV">-</span></div>
+      <div class="bar-row"><span class="bar-lbl">Salted</span><div class="bar-track"><div class="bar s" id="barS"></div></div><span class="bar-val" id="barSV">-</span></div>
+      <div class="ratio" id="ratio"></div>
+    </div>
+    <table class="results-table">
+      <thead><tr><th></th><th class="cap-u">Unsalted</th><th class="cap-s">Salted</th></tr></thead>
+      <tbody>
+        <tr><td>Hashes Computed (SHA-256)</td><td id="rUH">-</td><td id="rSH">-</td></tr>
+        <tr><td>Accounts Cracked</td><td id="rUC">-</td><td id="rSC">-</td></tr>
+        <tr><td>Accounts Safe</td><td id="rUS">-</td><td id="rSS">-</td></tr>
+        <tr><td>Elapsed Time</td><td id="rUT">-</td><td id="rST">-</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</div>
+
+<script>
+// ---------- Data ----------
+// Starting accounts. These plain-text passwords are only used once, to build the two
+// databases when the page loads. After that, only hashes and salts are kept.
+const STARTING_ACCOUNTS = [
+  ["alice", "password123"], ["bob", "qwerty"], ["carlos", "letmein"], ["dana", "password123"],
+  ["evan", "sunshine"], ["fatima", "iloveyou"], ["george", "qwerty"], ["hannah", "Tr4il-Mix!Ocean72"],
+  ["ivan", "football"], ["jade", "password123"], ["kevin", "dragon"], ["lena", "letmein"],
+  ["marcus", "monkey"], ["nina", "iloveyou"], ["omar", "purple-Kettle-Drum-58"], ["priya", "123456"],
+  ["quinn", "admin"], ["rosa", "welcome"], ["sam", "baseball"], ["tara", "gT9#vLq2!xR"],
+  ["uma", "sunshine"], ["victor", "qwerty"], ["wendy", "monkey"], ["xavier", "Blu3-Harbor!Lamp9"], ["yara", "123456"]
+];
+
+// The attacker's dictionary: common passwords, like a small leaked-password list.
+const DICTIONARY = [
+  "123456", "password", "12345678", "qwerty", "123456789", "12345", "1234", "111111",
+  "1234567", "dragon", "123123", "baseball", "abc123", "football", "monkey", "letmein",
+  "696969", "shadow", "master", "666666", "qwertyuiop", "123321", "mustang", "1234567890",
+  "michael", "654321", "superman", "1qaz2wsx", "7777777", "121212", "000000", "qazwsx",
+  "123qwe", "killer", "trustno1", "jordan", "jennifer", "zxcvbnm", "asdfgh", "hunter",
+  "buster", "soccer", "harley", "batman", "andrew", "tigger", "sunshine", "iloveyou",
+  "admin", "welcome", "password123", "charlie"
+];
+
+let unsaltedDB = []; // { id, username, hash }
+let saltedDB = [];   // { id, username, salt, hash }
+let nextId = 1;
+let attackRunning = false;
+let stopRequested = false;
+
+// ---------- Crypto helpers ----------
+// SHA-256 using the browser's built-in Web Crypto API. Returns the hash as hex text.
+async function sha256(text) {
+  const bytes = new TextEncoder().encode(text);
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return toHex(new Uint8Array(hash));
+}
+
+// 16 random bytes (128 bits) from a cryptographically secure random number generator.
+function makeSalt() {
+  return toHex(crypto.getRandomValues(new Uint8Array(16)));
+}
+
+function toHex(bytes) {
+  return [...bytes].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+// ---------- Storing accounts ----------
+// Sign-up: the server gets the password, stores only the hash (and salt), and discards the password.
+async function addUser(username, password) {
+  const id = nextId++;
+  const unsaltedHash = await sha256(password);
+  const salt = makeSalt();
+  const saltedHash = await sha256(password + salt); // password + salt, then hash
+  unsaltedDB.push({ id, username, hash: unsaltedHash });
+  saltedDB.push({ id, username, salt, hash: saltedHash });
+}
+
+function short(hex, n = 16) { return hex.slice(0, n) + "..."; }
+
+function renderTables() {
+  renderTiles();
+  // Find hashes that appear more than once in the unsalted table.
+  const counts = {};
+  unsaltedDB.forEach(u => counts[u.hash] = (counts[u.hash] || 0) + 1);
+
+  document.getElementById("unsaltedBody").innerHTML = unsaltedDB.map(u => {
+    let cls = counts[u.hash] > 1 ? "dup" : "";
+    if (u.status === "cracked") cls = "cracked";
+    if (u.status === "safe") cls = "safe";
+    if (u.active) cls += " active";
+    const pw = u.cracked ? ` <span class="cracked-pw">= ${escapeHtml(u.cracked)}</span>` : "";
+    return `<tr class="${cls}"><td>${u.id}</td><td>${escapeHtml(u.username)}</td><td class="mono" title="${u.hash}">${short(u.hash, 24)}${pw}</td></tr>`;
+  }).join("");
+
+  document.getElementById("saltedBody").innerHTML = saltedDB.map(u => {
+    let cls = "";
+    if (u.status === "cracked") cls = "cracked";
+    if (u.status === "safe") cls = "safe";
+    if (u.active) cls += " active";
+    const pw = u.cracked ? ` <span class="cracked-pw">= ${escapeHtml(u.cracked)}</span>` : "";
+    return `<tr class="${cls}"><td>${u.id}</td><td>${escapeHtml(u.username)}</td><td class="mono" title="${u.salt}">${u.salt.slice(0, 6)}...</td><td class="mono" title="${u.hash}">${short(u.hash, 18)}${pw}</td></tr>`;
+  }).join("");
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+document.getElementById("addBtn").addEventListener("click", async () => {
+  const user = document.getElementById("newUser").value.trim();
+  const pass = document.getElementById("newPass").value;
+  const msg = document.getElementById("addMsg");
+  msg.className = "msg";
+  if (!user || !pass) { msg.className = "msg err"; msg.textContent = "Enter a username and a password."; return; }
+  if (saltedDB.some(u => u.username.toLowerCase() === user.toLowerCase())) {
+    msg.className = "msg err"; msg.textContent = "That username already exists."; return;
+  }
+  if (attackRunning) { msg.className = "msg err"; msg.textContent = "Wait for the attack to finish."; return; }
+  await addUser(user, pass);
+  renderTables();
+  matchHeights();
+  document.querySelectorAll(".table-wrap").forEach(w => w.scrollTop = w.scrollHeight);
+  msg.textContent = `Added "${user}" to both databases. Only the hash (and salt) was stored.`;
+  document.getElementById("newUser").value = "";
+  document.getElementById("newPass").value = "";
+});
+
+// ---------- Login ----------
+document.getElementById("loginBtn").addEventListener("click", async () => {
+  const user = document.getElementById("loginUser").value.trim();
+  const pass = document.getElementById("loginPass").value;
+  const result = document.getElementById("loginResult");
+  const boxes = ["s1", "s2", "s3", "s4", "s5"].map(id => document.getElementById(id));
+  boxes.forEach(b => b.innerHTML = "");
+  result.textContent = "";
+  result.className = "login-result";
+
+  if (!user || !pass) { result.className = "login-result bad"; result.textContent = "Enter a username and a password."; return; }
+
+  const account = saltedDB.find(u => u.username.toLowerCase() === user.toLowerCase());
+  boxes[0].innerHTML = `<span class="label">Username and password sent over HTTPS</span>${escapeHtml(user)}<br>${escapeHtml(pass)}`;
+  await pause(400);
+  if (!account) {
+    result.className = "login-result bad";
+    result.textContent = "No account with that username.";
+    return;
+  }
+  boxes[1].innerHTML = `<span class="label">Salt looked up from the database</span>${account.salt}`;
+  await pause(400);
+  const combined = pass + account.salt;
+  boxes[2].innerHTML = `<span class="label">Password + salt</span>${escapeHtml(combined)}`;
+  await pause(400);
+  const hash = await sha256(combined);
+  boxes[3].innerHTML = `<span class="label">SHA-256 of password + salt</span>${hash}`;
+  await pause(400);
+  const match = hash === account.hash;
+  boxes[4].innerHTML = `<span class="label">New hash vs. stored hash</span><span class="sub">New hash</span>${hash.slice(0, 16)}...<span class="sub">Stored hash</span>${account.hash.slice(0, 16)}...<span class="verdict ${match ? "ok" : "bad"}">${match ? "Match" : "No match"}</span>`;
+  result.className = "login-result " + (match ? "ok" : "bad");
+  result.textContent = match ? "Login successful" : "Login failed: wrong password";
+});
+
+// ---------- Dictionary attacks ----------
+// The "Current Guess" box always shows the same labeled rows.
+function setNow(p, vals = {}) {
+  const keys = p === "s" ? ["Account", "Guess", "SHA-256", "Match"] : ["", "Guess", "SHA-256", "Match"];
+  document.getElementById(p + "Now").innerHTML = keys.map(k => {
+    if (k === "") return `<span class="k">&nbsp;</span><span class="v"></span>`;
+    const v = vals[k] ?? "-";
+    const cls = k === "Match" && String(v).startsWith("Yes") ? "v yes" : "v";
+    return `<span class="k">${k}:</span><span class="${cls}">${escapeHtml(String(v))}</span>`;
+  }).join("");
+}
+
+// Small grid of every account inside each attack card, so you can watch them get cracked.
+function renderTiles() {
+  [["u", unsaltedDB], ["s", saltedDB]].forEach(([p, db]) => {
+    document.getElementById(p + "Tiles").innerHTML = db.map(u =>
+      `<div class="tile ${u.status || ""} ${u.active ? "active" : ""}" title="${escapeHtml(u.username)}">${escapeHtml(u.username)}</div>`).join("");
+  });
+}
+function pause(ms) { return new Promise(r => setTimeout(r, ms)); }
+function delay() { return Number(document.querySelector("#speed .on").dataset.v); }
+// Changing the speed resets both attacks, so the two results are always compared at the same speed.
+document.querySelectorAll("#speed button").forEach(b => b.addEventListener("click", () => {
+  if (b.classList.contains("on")) return;
+  document.querySelectorAll("#speed button").forEach(x => x.classList.remove("on"));
+  b.classList.add("on");
+  resetAttacks();
+}));
+
+// Make both attack cards the same height, and end the dictionary at the bottom of the cards.
+function matchHeights() {
+  const panels = [...document.querySelectorAll(".panel.unsalted, .panel.salted")];
+  const dict = document.getElementById("dictCard");
+  panels.forEach(p => p.style.minHeight = "");
+  const tallest = Math.max(...panels.map(p => p.offsetHeight));
+  panels.forEach(p => p.style.minHeight = tallest + "px");
+  dict.style.height = (window.innerWidth <= 860 ? 380 : tallest) + "px";
+}
+window.addEventListener("resize", matchHeights);
+
+function renderDictionary(highlight = -1) {
+  document.getElementById("dictList").innerHTML =
+    DICTIONARY.map((w, i) => `<div class="${i === highlight ? "current" : ""}" id="w${i}">${escapeHtml(w)}</div>`).join("");
+  if (highlight >= 0) {
+    const el = document.getElementById("w" + highlight);
+    const list = document.getElementById("dictList");
+    list.scrollTop = el.offsetTop - list.offsetTop - 120;
+  }
+}
+
+function setButtons(disabled) {
+  ["attackU", "attackS", "addBtn"].forEach(id => document.getElementById(id).disabled = disabled);
+}
+
+// Unsalted: hash each dictionary word ONCE, then compare it against every stored hash.
+async function attackUnsalted() {
+  attackRunning = true; stopRequested = false; setButtons(true);
+  unsaltedDB.forEach(u => { u.status = null; u.cracked = null; u.active = false; });
+  let hashes = 0, cracked = 0;
+  const start = performance.now();
+  const stat = id => document.getElementById(id);
+  stat("uStatus").textContent = "Running";
+
+  for (let i = 0; i < DICTIONARY.length && !stopRequested; i++) {
+    const word = DICTIONARY[i];
+    const h = await sha256(word);
+    hashes++;
+    // One hash checks every account: everyone who used this word is cracked at once.
+    const matches = unsaltedDB.filter(u => u.hash === h && !u.cracked);
+    matches.forEach(u => { u.cracked = word; u.status = "cracked"; cracked++; });
+    stat("uHashes").textContent = hashes;
+    stat("uCracked").textContent = cracked;
+    stat("uTime").textContent = ((performance.now() - start) / 1000).toFixed(2) + "s";
+    setNow("u", { Guess: `"${word}"`, "SHA-256": h.slice(0, 24) + "...", Match: matches.length ? `Yes (${matches.length} account${matches.length > 1 ? "s" : ""})` : "No" });
+    if (delay() > 0) { renderDictionary(i); renderTables(); await pause(delay()); }
+  }
+  finishAttack(unsaltedDB, "u", hashes, cracked, start);
+}
+
+// Salted: each account has its own salt, so the attacker must redo the whole
+// dictionary for every single account.
+async function attackSalted() {
+  attackRunning = true; stopRequested = false; setButtons(true);
+  saltedDB.forEach(u => { u.status = null; u.cracked = null; u.active = false; });
+  let hashes = 0, cracked = 0;
+  const start = performance.now();
+  const stat = id => document.getElementById(id);
+  stat("sStatus").textContent = "Running";
+
+  for (const u of saltedDB) {
+    if (stopRequested) break;
+    u.active = true;
+    for (let i = 0; i < DICTIONARY.length && !stopRequested; i++) {
+      const word = DICTIONARY[i];
+      const h = await sha256(word + u.salt);
+      hashes++;
+      const hit = h === u.hash;
+      if (hit) { u.cracked = word; u.status = "cracked"; cracked++; }
+      stat("sHashes").textContent = hashes;
+      stat("sCracked").textContent = cracked;
+      stat("sTime").textContent = ((performance.now() - start) / 1000).toFixed(2) + "s";
+      setNow("s", { Account: u.username, Guess: `"${word}" + salt`, "SHA-256": h.slice(0, 24) + "...", Match: hit ? "Yes" : "No" });
+      if (delay() > 0) { renderDictionary(i); renderTables(); await pause(delay() / 4); }
+      if (hit) break;
+    }
+    if (!u.cracked) u.status = "safe";
+    u.active = false;
+  }
+  finishAttack(saltedDB, "s", hashes, cracked, start);
+}
+
+const results = {};
+function drawBars() {
+  const max = Math.max(results.u || 0, results.s || 0) || 1;
+  [["u", "U"], ["s", "S"]].forEach(([p, P]) => {
+    document.getElementById("bar" + P).style.width = results[p] ? (results[p] / max * 100) + "%" : "0";
+    document.getElementById("bar" + P + "V").textContent = results[p] ?? "-";
+  });
+  const ratio = document.getElementById("ratio");
+  if (results.u && results.s) {
+    const times = results.s / results.u;
+    const pct = Math.round((results.s - results.u) / results.u * 100);
+    ratio.innerHTML = `The salted attack needed <b>${times.toFixed(1)}× as many hashes</b> (${pct.toLocaleString()}% more) as the unsalted attack.`;
+  } else {
+    ratio.textContent = "";
+  }
+}
+
+function finishAttack(db, p, hashes, cracked, start) {
+  const secs = ((performance.now() - start) / 1000).toFixed(2) + "s";
+  if (!stopRequested) {
+    db.forEach(u => { if (!u.cracked) u.status = "safe"; u.active = false; });
+    document.getElementById(p + "Time").textContent = secs;
+    document.getElementById(p + "Status").textContent = "Done";
+    const R = p === "u" ? "rU" : "rS";
+    document.getElementById(R + "H").textContent = hashes;
+    document.getElementById(R + "C").textContent = `${cracked} / ${db.length}`;
+    document.getElementById(R + "S").textContent = `${db.length - cracked} / ${db.length}`;
+    document.getElementById(R + "T").textContent = secs;
+    results[p] = hashes;
+    drawBars();
+  }
+  renderDictionary();
+  renderTables();
+  matchHeights();
+  attackRunning = false;
+  setButtons(false);
+}
+
+function resetAttacks() {
+  if (attackRunning) stopRequested = true;
+  [...unsaltedDB, ...saltedDB].forEach(u => { u.status = null; u.cracked = null; u.active = false; });
+  ["u", "s"].forEach(p => {
+    document.getElementById(p + "Hashes").textContent = "0";
+    document.getElementById(p + "Cracked").textContent = "0";
+    document.getElementById(p + "Time").textContent = "0.00s";
+    document.getElementById(p + "Status").textContent = "Ready";
+    setNow(p);
+  });
+  ["rUH", "rSH", "rUC", "rSC", "rUS", "rSS", "rUT", "rST"].forEach(id => document.getElementById(id).textContent = "-");
+  delete results.u; delete results.s; drawBars();
+  renderDictionary();
+  renderTables();
+}
+
+// Scrolling one database scrolls the other, so the same user stays side by side.
+const wraps = document.querySelectorAll(".table-wrap");
+let syncing = false;
+wraps.forEach((w, i) => w.addEventListener("scroll", () => {
+  if (syncing) { syncing = false; return; }
+  syncing = true;
+  wraps[1 - i].scrollTop = w.scrollTop;
+}));
+
+document.getElementById("attackU").addEventListener("click", attackUnsalted);
+document.getElementById("attackS").addEventListener("click", attackSalted);
+document.getElementById("resetBtn").addEventListener("click", resetAttacks);
+
+// ---------- Start ----------
+(async function init() {
+  for (const [user, pass] of STARTING_ACCOUNTS) await addUser(user, pass);
+  renderDictionary();
+  setNow("u"); setNow("s");
+  renderTables();
+  matchHeights();
+})();
+</script>
+</body>
+</html>
