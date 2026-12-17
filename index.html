@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Password Salting Demonstration</title>
 <style>
-  html { color-scheme: light; }
+  html { color-scheme: light; overflow-anchor: none; }
+  body { overflow-anchor: none; }
   :root {
     --bg: #FFFFFF;
     --card: #F5F7FA;
@@ -572,12 +573,14 @@ document.querySelectorAll("#speed button").forEach(b => b.addEventListener("clic
 
 // Make both attack cards the same height, and end the dictionary at the bottom of the cards.
 function matchHeights() {
+  const y = window.scrollY; // keep the page where it is while the cards are measured
   const panels = [...document.querySelectorAll(".panel.unsalted, .panel.salted")];
   const dict = document.getElementById("dictCard");
   panels.forEach(p => p.style.minHeight = "");
   const tallest = Math.max(...panels.map(p => p.offsetHeight));
   panels.forEach(p => p.style.minHeight = tallest + "px");
   dict.style.height = (window.innerWidth <= 860 ? 380 : tallest) + "px";
+  if (window.scrollY !== y) window.scrollTo(0, y);
 }
 window.addEventListener("resize", matchHeights);
 
@@ -587,8 +590,15 @@ function renderDictionary(highlight = -1) {
   if (highlight >= 0) {
     const el = document.getElementById("w" + highlight);
     const list = document.getElementById("dictList");
-    list.scrollTop = el.offsetTop - list.offsetTop - 120;
+    list.scrollTop = el.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop - 120;
   }
+}
+
+// Run a page update without letting the browser move the page.
+function keepScroll(fn) {
+  const y = window.scrollY;
+  fn();
+  if (window.scrollY !== y) window.scrollTo(0, y);
 }
 
 function setButtons(disabled) {
@@ -615,7 +625,7 @@ async function attackUnsalted() {
     stat("uCracked").textContent = cracked;
     stat("uTime").textContent = ((performance.now() - start) / 1000).toFixed(2) + "s";
     setNow("u", { Guess: `"${word}"`, "SHA-256": h.slice(0, 24) + "...", Match: matches.length ? `Yes (${matches.length} account${matches.length > 1 ? "s" : ""})` : "No" });
-    if (delay() > 0) { renderDictionary(i); renderTables(); await pause(delay()); }
+    if (delay() > 0) { keepScroll(() => { renderDictionary(i); renderTables(); }); await pause(delay()); }
   }
   finishAttack(unsaltedDB, "u", hashes, cracked, start);
 }
@@ -643,7 +653,7 @@ async function attackSalted() {
       stat("sCracked").textContent = cracked;
       stat("sTime").textContent = ((performance.now() - start) / 1000).toFixed(2) + "s";
       setNow("s", { Account: u.username, Guess: `"${word}" + salt`, "SHA-256": h.slice(0, 24) + "...", Match: hit ? "Yes" : "No" });
-      if (delay() > 0) { renderDictionary(i); renderTables(); await pause(delay() / 4); }
+      if (delay() > 0) { keepScroll(() => { renderDictionary(i); renderTables(); }); await pause(delay() / 4); }
       if (hit) break;
     }
     if (!u.cracked) u.status = "safe";
@@ -683,11 +693,13 @@ function finishAttack(db, p, hashes, cracked, start) {
     results[p] = hashes;
     drawBars();
   }
-  renderDictionary();
-  renderTables();
-  matchHeights();
-  attackRunning = false;
-  setButtons(false);
+  keepScroll(() => {
+    renderDictionary();
+    renderTables();
+    matchHeights();
+    attackRunning = false;
+    setButtons(false);
+  });
 }
 
 function resetAttacks() {
@@ -701,9 +713,8 @@ function resetAttacks() {
     setNow(p);
   });
   ["rUH", "rSH", "rUC", "rSC", "rUS", "rSS", "rUT", "rST"].forEach(id => document.getElementById(id).textContent = "-");
-  delete results.u; delete results.s; drawBars();
-  renderDictionary();
-  renderTables();
+  delete results.u; delete results.s;
+  keepScroll(() => { drawBars(); renderDictionary(); renderTables(); });
 }
 
 // Scrolling one database scrolls the other, so the same user stays side by side.
