@@ -289,8 +289,8 @@
       <span><span class="swatch" style="background:var(--green-bg)"></span>Safe account</span>
     </div>
     <div class="row add-row">
-      <input type="text" id="newUser" placeholder="Enter a username...">
-      <input type="text" id="newPass" placeholder="Enter a password...">
+      <input type="text" id="newUser" autocomplete="off" placeholder="Enter a username...">
+      <input type="text" id="newPass" autocomplete="off" placeholder="Enter a password...">
       <button id="addBtn">Add User</button>
     </div>
     <div class="msg" id="addMsg"></div>
@@ -301,8 +301,8 @@
     <div class="section-title">How a Login Works on the Server</div>
     <p class="hint">Try logging into an account from the database and see how it works behind the scenes. The server hashes your password with that account's stored salt and algorithm and compares it with the stored hash on the database.</p>
     <div class="row">
-      <input type="text" id="loginUser" placeholder="Enter a username...">
-      <input type="text" id="loginPass" placeholder="Enter a password...">
+      <input type="text" id="loginUser" autocomplete="off" placeholder="Enter a username...">
+      <input type="text" id="loginPass" autocomplete="off" placeholder="Enter a password...">
       <button id="loginBtn" class="green">Login</button>
     </div>
     <div class="steps">
