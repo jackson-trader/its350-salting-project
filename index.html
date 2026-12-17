@@ -285,7 +285,7 @@
     </div>
     <div class="legend">
       <span><span class="swatch" style="background:var(--amber)"></span>Same hash as another account (same password)</span>
-      <span><span class="swatch" style="background:var(--red-bg)"></span>Cracked by the attack</span>
+      <span><span class="swatch" style="background:var(--red-bg)"></span>Compromised by the attack</span>
       <span><span class="swatch" style="background:var(--green-bg)"></span>Safe account</span>
     </div>
     <div class="row add-row">
@@ -339,7 +339,7 @@
           <div class="row"><button id="attackU">Run Dictionary Attack</button></div>
           <div class="stats">
             <div class="stat"><div class="num" id="uHashes">0</div><div class="lbl">SHA-256 Hashes Computed</div></div>
-            <div class="stat"><div class="num" id="uCracked">0</div><div class="lbl">Accounts Cracked</div></div>
+            <div class="stat"><div class="num" id="uCracked">0</div><div class="lbl">Accounts Compromised</div></div>
             <div class="stat"><div class="num" id="uTime">0.00s</div><div class="lbl">Elapsed Time</div></div>
           </div>
           <div class="now-title">Current Guess</div>
@@ -356,7 +356,7 @@
           <div class="row"><button id="attackS">Run Dictionary Attack</button></div>
           <div class="stats">
             <div class="stat"><div class="num" id="sHashes">0</div><div class="lbl">SHA-256 Hashes Computed</div></div>
-            <div class="stat"><div class="num" id="sCracked">0</div><div class="lbl">Accounts Cracked</div></div>
+            <div class="stat"><div class="num" id="sCracked">0</div><div class="lbl">Accounts Compromised</div></div>
             <div class="stat"><div class="num" id="sTime">0.00s</div><div class="lbl">Elapsed Time</div></div>
           </div>
           <div class="now-title">Current Guess</div>
@@ -370,7 +370,7 @@
       </div>
     </div>
     <div class="legend" style="margin-top:20px">
-      <span><span class="swatch" style="background:var(--red-bg)"></span>Cracked by the attack</span>
+      <span><span class="swatch" style="background:var(--red-bg)"></span>Compromised by the attack</span>
       <span><span class="swatch" style="background:var(--green-bg)"></span>Safe account</span>
       <span><span class="swatch" style="background:#fff;outline:2px solid var(--accent)"></span>Account being attacked</span>
     </div>
@@ -390,7 +390,7 @@
       <thead><tr><th></th><th class="cap-u">Unsalted</th><th class="cap-s">Salted</th></tr></thead>
       <tbody>
         <tr><td>Hashes Computed (SHA-256)</td><td id="rUH">-</td><td id="rSH">-</td></tr>
-        <tr><td>Accounts Cracked</td><td id="rUC">-</td><td id="rSC">-</td></tr>
+        <tr><td>Accounts Compromised</td><td id="rUC">-</td><td id="rSC">-</td></tr>
         <tr><td>Accounts Safe</td><td id="rUS">-</td><td id="rSS">-</td></tr>
         <tr><td>Elapsed Time</td><td id="rUT">-</td><td id="rST">-</td></tr>
       </tbody>
@@ -553,7 +553,7 @@ function setNow(p, vals = {}) {
   }).join("");
 }
 
-// Small grid of every account inside each attack card, so you can watch them get cracked.
+// Small grid of every account inside each attack card, so you can watch them get compromised.
 function renderTiles() {
   [["u", unsaltedDB], ["s", saltedDB]].forEach(([p, db]) => {
     document.getElementById(p + "Tiles").innerHTML = db.map(u =>
@@ -608,7 +608,7 @@ async function attackUnsalted() {
     const word = DICTIONARY[i];
     const h = await sha256(word);
     hashes++;
-    // One hash checks every account: everyone who used this word is cracked at once.
+    // One hash checks every account: everyone who used this word is compromised at once.
     const matches = unsaltedDB.filter(u => u.hash === h && !u.cracked);
     matches.forEach(u => { u.cracked = word; u.status = "cracked"; cracked++; });
     stat("uHashes").textContent = hashes;
